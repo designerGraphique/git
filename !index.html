@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>الميزانية - رابط Github</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --github: #24292e;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            background-color: var(--bg);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        h3 {
+            margin: 0 0 15px 0;
+            font-size: 1.1rem;
+            color: #374151;
+            border-bottom: 2px solid var(--bg);
+            padding-bottom: 10px;
+        }
+
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table td { padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+        
+        input[type="number"] {
+            width: 100%; padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px;
+            background: #f9fafb; text-align: left; direction: ltr; font-family: sans-serif;
+        }
+        input:focus { border-color: var(--primary); background: #fff; outline: none; }
+
+        .summary-card { background: #24292e; color: white; text-align: center; }
+        .total-balance { font-size: 2rem; font-weight: bold; color: var(--success); }
+        .total-balance.negative { color: var(--danger); }
+
+        /* أزرار التحكم */
+        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+        .btn {
+            flex: 1; padding: 12px; border: none; border-radius: 8px;
+            font-weight: bold; cursor: pointer; color: white; font-family: inherit;
+        }
+        .btn-download { background-color: var(--primary); }
+        .btn-upload { background-color: var(--success); }
+        .btn-clear { background-color: var(--danger); font-size: 0.8rem; padding: 5px; margin-top: 5px; width: auto;}
+
+        #fileInput { display: none; }
+        
+        .info-text { font-size: 0.8rem; color: #666; margin-top: 10px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- الملخص -->
+    <div class="card summary-card">
+        <h3>الرصيد الحالي</h3>
+        <div id="displayBalance" class="total-balance">0</div>
+    </div>
+
+    <!-- البيانات -->
+    <div class="card">
+        <h3>التفاصيل</h3>
+        <table class="data-table">
+            <tr><td>الراتب</td><td><input type="number" id="salary" oninput="handleInput()"></td></tr>
+            <tr><td>الإيجار</td><td><input type="number" id="rent" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>الحلاقة والحمام</td><td><input type="number" id="grooming" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>النقل</td><td><td><input type="number" id="transport" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>المواد الغذائية والخضر</td><td><input type="number" id="food" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>الدين</td><td><input type="number" id="debt" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>الكهرباء والغاز</td><td><input type="number" id="utilities" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>مصاريف الكل</td><td><input type="number" id="general" class="exp" oninput="handleInput()"></td></tr>
+            <tr><td>مصاريف الدراسة</td><td><input type="number" id="education" class="exp" oninput="handleInput()"></td></tr>
+        </table>
+    </div>
+
+    <!-- التزامن مع Github -->
+    <div class="card">
+        <h3>النسخ الاحتياطي (Github)</h3>
+        <div class="info-text">
+            البيانات محفوظة محلياً. عند الضغط على "تحديث الملف"، قم برفع الملف النازل إلى Github للحفظ الدائم.
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-download" onclick="downloadJson()">تحديث base.json 📥</button>
+            <button class="btn btn-upload" onclick="triggerUpload()">جلب من Github 📤</button>
+        </div>
+        <input type="file" id="fileInput" accept=".json" onchange="uploadJson(this)">
+    </div>
+
+</div>
+
+<script>
+    const fieldIds = ['salary', 'rent', 'grooming', 'transport', 'food', 'debt', 'utilities', 'general', 'education'];
+
+    // 1. عند التحميل: جلب البيانات من الذاكرة المحلية (تكون محدثة)
+    window.addEventListener('DOMContentLoaded', () => {
+        const saved = localStorage.getItem('githubBudgetData');
+        if (saved) {
+            const data = JSON.parse(saved);
+            fillFields(data);
+        }
+    });
+
+    // 2. عند الكتابة: حفظ فوري + حساب
+    function handleInput() {
+        calculate();
+        saveToLocal();
+    }
+
+    function calculate() {
+        const salary = parseFloat(document.getElementById('salary').value) || 0;
+        let totalExp = 0;
+        fieldIds.forEach(id => {
+            if(id !== 'salary') totalExp += parseFloat(document.getElementById(id).value) || 0;
+        });
+        const balance = salary - totalExp;
+        const el = document.getElementById('displayBalance');
+        el.innerText = balance.toLocaleString();
+        el.className = balance < 0 ? 'total-balance negative' : 'total-balance';
+    }
+
+    function saveToLocal() {
+        const data = {};
+        fieldIds.forEach(id => data[id] = document.getElementById(id).value);
+        localStorage.setItem('githubBudgetData', JSON.stringify(data));
+    }
+
+    function fillFields(data) {
+        fieldIds.forEach(id => {
+            if (data[id] !== undefined) document.getElementById(id).value = data[id];
+        });
+        calculate();
+    }
+
+    // --- دالة التحميل للملف (للرفع لاحقاً على Github) ---
+    function downloadJson() {
+        const data = {};
+        fieldIds.forEach(id => data[id] = document.getElementById(id).value);
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = "base.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        alert("تم تحميل ملف base.json. قم برفعه الآن على Github.");
+    }
+
+    // --- دالة الرفع (لجلب البيانات من Github) ---
+    function triggerUpload() {
+        document.getElementById('fileInput').click();
+    }
+
+    function uploadJson(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                fillFields(data);
+                saveToLocal(); // تحديث الذاكرة المحلية أيضاً
+                alert("تم جلب البيانات من ملف Github بنجاح!");
+            } catch(err) {
+                alert("خطأ في قراءة الملف.");
+            }
+        };
+        reader.readAsText(file);
+        input.value = '';
+    }
+</script>
+
+</body>
+</html>
